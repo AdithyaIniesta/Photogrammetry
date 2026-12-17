@@ -1,0 +1,22 @@
+tracker.cpptracker_9mCK3r.cpp
+
+Checklist of Changes & Verifications fortracker.cpp
+
+• 1. Add <cmath>header:
+	• Add #include <cmath>at the top of tracker.cpp(needed for std::fabswhen checking the 0.05fhysteresis threshold).
+• 2. Add Search Window Zoom Scaling ( SEARCH_WINDOW_WIDTH/ SEARCH_WINDOW_HEIGHT):
+	• Insert right before // ── Convert BGR → YUV24 for tracker(and before std::lock_guard<std::mutex> lk(g_mtx)around g_tracker.processFrame(tkFrame)to avoid a recursive mutex deadlock on g_mtx).
+	• Gate on jt::zoomPositionNow(zpos) && jt::zoomFovAt(zpos, hfov, vfov, mag) && mag > 0.0such fixed-lens setups without a zoom table remain untouched.
+	• Track static float s_prev_mag = -1.0f;(monocular branch—no dual-camera selectedstate needed) and update only when std::fabs(m - s_prev_mag) > 0.05f.
+	• Compute win = 256.0f * m, clamp to win_w = std::min(win, 0.5f * (float)W)and win_h = std::min(win, 0.5f * (float)H)(at 1280x640, this caps cleanly at 640x320), lock g_mtx, and call g_tracker.setParam(...)for both SEARCH_WINDOW_WIDTHand SEARCH_WINDOW_HEIGHT.
+• 3. Scale EKF Linear Process Noise ( EKF_SIGMA_A) by zoom_mag(Not zoom_mag^2):
+	• Inside if (native_ekf_active), query zoom_magvia jt::zoomPositionNow+ jt::zoomFovAt(defaulting to 1.0fwhen unavailable).
+	• Multiply EKF_SIGMA_Aby rate_ratio * rate_ratio * zoom_mag(a single power of zoom_mag, because Ekf::predictsquares sigma_ainto va = sigma_a * sigma_a, producing the required zoom_mag^2covariance scaling in\(\mathbf{Q}\)( without exploding tom^4).
+	• Ensure accel_scaleis only declared once (no duplicate const float accel_scaledefinition).
+• 4. Keep EKF_SIGMA_ALPHAand EKF_R_BASEUnscaled by Zoom:
+	• Scale EKF_SIGMA_ALPHA( rad/frame^2) strictly by rate_ratio * rate_ratio(omit zoom_mag, as 2D heading angle\(\psi = \text{atan2}(v_y, v_x)\) is invariant to uniform focal-length magnification).
+	• Leave EKF_R_BASE( px^2) completely unscaled.
+• 5. Build & Sanity Checks to Run After Editing:
+	• Verify jt::zoomPositionNowand jt::zoomFovAtdeclarations are already visible via #include "tracker.h"or "common/calibration.h"(add the zoom header if missing).
+	• Confirm clean compilation with zero warnings and run a quick zoom sweep ( 1x→ 30x) to verify the [TRACKER] Zoom mag=...log prints only on >0.05xchanges without g_mtxcontention.
+Would you like me to format this checklist as a ZOOM_FIX_SPEC.md
