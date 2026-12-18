@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script src="kcf-paragraphs.js"></script>
 <style>
   :root {
     --bg-main: #1e1e1e;
@@ -363,7 +364,7 @@
  *  KCF PAPER — PARAGRAPH CORPUS (ALL 9 SECTIONS + APPENDIX)
  *  Each paragraph = raw typing target with inline LaTeX ($...$) preserved.
  * ========================================================================== */
-const PARAGRAPHS = [
+const PARAGRAPHS = (window.KCF_PARAGRAPHS && window.KCF_PARAGRAPHS.length) ? window.KCF_PARAGRAPHS : [
   { section: "Abstract", title: "Abstract",
     text: "The core component of most modern trackers is a discriminative classifier, tasked with distinguishing between the target and the surrounding environment. We propose an analytic model for datasets of thousands of translated patches. By showing that the resulting data matrix is circulant, we diagonalize it with the Discrete Fourier Transform, reducing storage and computation by orders of magnitude. For kernel regression we derive the Kernelized Correlation Filter (KCF), which has the exact same complexity as its linear counterpart." },
 

@@ -1,0 +1,115 @@
+==============================================================================
+ KCF TRAINER — HOW THE SAVE BUTTON (AND PROGRESS STORAGE) WORKS
+==============================================================================
+
+File: kcf-trainer.html
+Date: 2026-12-18
+
+------------------------------------------------------------------------------
+ 1. WHERE IS THE DATA KEPT?
+------------------------------------------------------------------------------
+Everything you type into the typing area AND everything you write in the
+"My Notes" textarea is kept inside your browser, in a feature called
+`localStorage`. It is:
+
+  • Per-browser: Firefox on your laptop will not see Chrome's progress.
+  • Per-origin: if you open the file from GitHub Pages, from a local
+    file:// path, or from a different folder, each gets its own copy.
+  • Persistent: it survives closing the tab, closing the browser,
+    rebooting, and losing internet. Private/Incognito windows clear it
+    when the window closes.
+
+The data lives under two keys:
+
+  kcf_trainer_v2       -> all progress + notes (JSON)
+  kcf_trainer_theme_v1 -> remembered theme (string)
+
+------------------------------------------------------------------------------
+ 2. WHAT THE "💾 SAVE PROGRESS" BUTTON DOES
+------------------------------------------------------------------------------
+Clicking it (or pressing Ctrl+S anywhere on the page) does three things,
+in this exact order:
+
+  (a) flushNotes()        — immediately writes whatever is currently in the
+                            notes textarea into localStorage, even if the
+                            debounce timer (~700 ms after you stop typing)
+                            hasn't fired yet.
+  (b) persistStore()      — rewrites the whole `kcf_trainer_v2` entry.
+  (c) toast("Saved")      — pops the small green confirmation at the
+                            bottom-right corner for ~1.6 seconds.
+
+So the Save button is a "flush now, don't wait for autosave" button —
+useful when:
+  • You just typed a long note and want to close the tab right away.
+  • You're about to export JSON and want to be sure every byte lands.
+  • You're on a flaky machine and want to force a disk write.
+
+You don't HAVE to click it: notes autosave on their own ~0.7 s after you
+stop typing, and typing results autosave when you finish a paragraph.
+The button exists for peace of mind.
+
+------------------------------------------------------------------------------
+ 3. WHAT A SAVED RECORD LOOKS LIKE
+------------------------------------------------------------------------------
+One entry per paragraph, keyed by its index. Example after you've drilled
+paragraph 7 twice and written a note:
+
+{
+  "paragraphs": {
+    "7": {
+      "reps": 2,
+      "bestWpm": 46,
+      "bestAcc": 98,
+      "lastAt": "2026-12-18T05:22:11.814Z",
+      "notes": "Remember: hat means DFT, star means complex conjugate.",
+      "notesUpdatedAt": "2026-12-18T05:22:03.102Z"
+    }
+  }
+}
+
+The sidebar reads this back on every render and shows:
+  ★ <wpm>wpm   badge  — when bestWpm > 0
+  📝           badge  — when notes is non-empty
+
+------------------------------------------------------------------------------
+ 4. EXPORT / IMPORT / RESET
+------------------------------------------------------------------------------
+  ⬇ Export JSON  — writes everything in localStorage to a downloadable
+                   file called `kcf_progress_YYYY-MM-DD.json`. Use this
+                   to move your notes to another machine or back them up.
+
+  ⬆ Import JSON  — reads such a file and MERGES it into localStorage.
+                   Per paragraph, incoming fields overwrite existing
+                   fields with the same name; fields only in the local
+                   copy are kept. (So importing a "notes only" export
+                   keeps your WPM/reps.)
+
+  🗑 Reset       — asks for confirmation, then wipes every paragraph's
+                   progress AND notes for this browser.
+
+------------------------------------------------------------------------------
+ 5. KEYBOARD SHORTCUTS RELATED TO SAVING
+------------------------------------------------------------------------------
+  Ctrl + S       — same as clicking 💾 Save Progress (works even when
+                   focus is in the notes textarea).
+  Esc            — resets the current paragraph's typing state (does
+                   NOT touch notes or stored progress).
+  Ctrl + →       — jump to the next paragraph (triggers flushNotes()
+                   automatically, so moving on never loses notes).
+
+------------------------------------------------------------------------------
+ 6. WHEN THE SAVE BUTTON CANNOT HELP YOU
+------------------------------------------------------------------------------
+  • Clearing browser site data wipes localStorage.
+  • Opening the HTML from a totally different folder/host creates a
+    separate localStorage bucket — the old notes are not deleted, they
+    are just not visible from the new address. Re-open the original
+    location to see them again, or use Export/Import to copy across.
+  • Browser extensions that "clean" trackers may delete it. Export
+    occasionally if that worries you.
+
+In short:
+  typing in textarea  -> autosaves after ~0.7 s
+  finishing drill     -> autosaves WPM/acc/reps
+  clicking 💾 Save    -> flushes everything immediately, shows toast
+  clicking ⬇ Export   -> gives you a JSON file you can keep forever
