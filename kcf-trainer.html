@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KCF Paper Muscle Memory Trainer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<style>
+  :root {
+    --bg-main: #1e1e1e;
+    --bg-sidebar: #252526;
+    --bg-panel: #2d2d30;
+    --bg-input: #141414;
+    --bg-card: #1b1b1d;
+    --bg-context: #181818;
+    --bg-active-stage: #121212;
+    --bg-trace: #0d0d0e;
+    --border: #3e3e42;
+    --border-subtle: #2b2b2b;
+    --text-main: #d4d4d4;
+    --text-bright: #ffffff;
+    --text-muted: #858585;
+    --ghost-color: rgba(212, 212, 212, 0.28);
+    --ghost-dim: rgba(212, 212, 212, 0.08);
+    --accent: #007acc;
+    --accent-hover: #1f8ad2;
+    --green: #4ec9b0;
+    --green-bg: rgba(78, 201, 176, 0.14);
+    --red: #f44747;
+    --red-bg: rgba(244, 71, 71, 0.25);
+    --yellow: #dcdcaa;
+    --math: #c586c0;
+    --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  [data-theme="light"] {
+    --bg-main: #ffffff; --bg-sidebar: #f3f3f3; --bg-panel: #e4e4e4;
+    --bg-input: #ffffff; --bg-card: #f8f8f8; --bg-context: #f9f9f9;
+    --bg-active-stage: #ffffff; --bg-trace: #f4f6f8;
+    --border: #d4d4d4; --border-subtle: #e5e5e5;
+    --text-main: #24292f; --text-bright: #000000; --text-muted: #6e7781;
+    --ghost-color: rgba(36, 41, 47, 0.30); --ghost-dim: rgba(36, 41, 47, 0.10);
+    --accent: #0969da; --accent-hover: #0550ae;
+    --green: #1a7f37; --green-bg: rgba(26, 127, 55, 0.12);
+    --red: #cf222e; --red-bg: rgba(207, 34, 46, 0.16);
+    --yellow: #9a6700; --math: #8250df;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg-main); color: var(--text-main);
+    font-family: var(--font-sans);
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    height: 52px; background-color: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: var(--text-bright); }
+  .brand span.tag {
+    background: var(--accent); font-size: 11px; padding: 2px 6px;
+    border-radius: 4px; font-family: var(--font-mono); color: #fff;
+  }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button, select.theme-select {
+    background-color: var(--bg-panel); color: var(--text-main);
+    border: 1px solid var(--border); padding: 6px 12px; border-radius: 4px;
+    font-size: 12px; cursor: pointer; display: inline-flex;
+    align-items: center; gap: 6px; outline: none;
+  }
+  button:hover, select.theme-select:hover { border-color: var(--accent); }
+  button.primary {
+    background-color: var(--accent); border-color: var(--accent);
+    color: #fff; font-weight: 500;
+  }
+  button.primary:hover { background-color: var(--accent-hover); }
+  .workspace { display: flex; flex: 1; overflow: hidden; }
+  aside {
+    width: 340px; background-color: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .sidebar-header {
+    padding: 10px 14px; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .para-list { flex: 1; overflow-y: auto; padding: 6px 0; }
+  .section-head {
+    padding: 8px 14px 4px; font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--yellow); font-weight: 600;
+    font-family: var(--font-mono);
+  }
+  .para-item {
+    padding: 7px 14px; font-size: 12.5px; cursor: pointer;
+    border-left: 2px solid transparent; color: var(--text-main);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .para-item:hover { background-color: var(--bg-panel); }
+  .para-item.active {
+    background-color: var(--bg-panel);
+    border-left-color: var(--accent);
+    color: var(--text-bright); font-weight: 500;
+  }
+  .para-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+  .badge {
+    font-size: 10px; padding: 1px 6px; border-radius: 10px;
+    background: var(--bg-panel); color: var(--text-muted); font-family: var(--font-mono);
+  }
+  .badge.done { background: var(--green-bg); color: var(--green); }
+  .badge.note { background: rgba(220, 220, 170, 0.12); color: var(--yellow); margin-left: 4px; }
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .toolbar {
+    background-color: var(--bg-main); border-bottom: 1px solid var(--border);
+    padding: 10px 24px; display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .stats-bar { display: flex; gap: 18px; font-family: var(--font-mono); font-size: 12px; }
+  .stat-box span.val { color: var(--green); font-weight: 600; font-size: 14px; }
+  .toggles { display: flex; align-items: center; gap: 14px; font-size: 12px; }
+  .toggle-item { display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .arena {
+    flex: 1; display: flex; flex-direction: column;
+    padding: 22px 36px; overflow-y: auto;
+    max-width: 1150px; width: 100%; margin: 0 auto;
+  }
+  .breadcrumb {
+    font-family: var(--font-mono); font-size: 12px; color: var(--text-muted);
+    margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .rendered-box {
+    background: var(--bg-card); border: 1px solid var(--border-subtle);
+    border-radius: 6px; padding: 16px 20px;
+    font-size: 15px; line-height: 1.65;
+    margin-bottom: 14px; color: var(--text-main);
+  }
+  .rendered-box h3 {
+    font-size: 13px; color: var(--yellow); margin-bottom: 8px;
+    font-family: var(--font-mono); letter-spacing: 0.02em;
+  }
+  .active-stage {
+    background: var(--bg-active-stage); border: 2px solid var(--accent);
+    border-radius: 6px; padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+  .stage-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-muted); margin-bottom: 6px;
+    display: flex; justify-content: space-between;
+  }
+  .trace-wrapper {
+    font-family: var(--font-mono); font-size: 16px; line-height: 1.7;
+    padding: 14px 16px; background: var(--bg-trace);
+    border: 1px solid var(--border); border-radius: 4px;
+    min-height: 60px; cursor: text; white-space: pre-wrap; word-break: break-word;
+  }
+  .trace-wrapper:focus-within { border-color: var(--green); }
+  .ch { position: relative; display: inline; }
+  .ch.ghost { color: var(--ghost-color); }
+  .ch.ghost.dim { color: var(--ghost-dim); }
+  .ch.math-ghost { color: var(--math); opacity: 0.45; }
+  .ch.correct { color: var(--text-bright); font-weight: 500; }
+  .ch.correct.math { color: var(--math); font-weight: 600; }
+  .ch.cursor::before {
+    content: ""; position: absolute; left: -1px; top: 2px; bottom: 2px;
+    width: 2px; background-color: var(--green);
+    animation: blink 1s step-end infinite;
+  }
+  .ch.end-cursor::after {
+    content: ""; position: absolute; right: -2px; top: 2px; bottom: 2px;
+    width: 2px; background-color: var(--green);
+    animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+  #hidden-input {
+    position: absolute; opacity: 0; pointer-events: none; height: 0; width: 0;
+  }
+
+  /* Notes box */
+  .notes-box {
+    margin-top: 16px; background: var(--bg-card);
+    border: 1px solid var(--border-subtle); border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .notes-box h3 {
+    font-size: 13px; color: var(--yellow); margin-bottom: 8px;
+    font-family: var(--font-mono); letter-spacing: 0.02em;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .notes-box textarea {
+    width: 100%; min-height: 110px; max-height: 320px;
+    background: var(--bg-input); color: var(--text-main);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 10px 12px; font-family: var(--font-mono);
+    font-size: 13px; line-height: 1.55; resize: vertical; outline: none;
+  }
+  .notes-box textarea:focus { border-color: var(--accent); }
+  .notes-status {
+    font-size: 11px; color: var(--text-muted);
+    font-family: var(--font-mono); margin-top: 6px;
+  }
+
+  .action-row {
+    margin-top: 14px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .hint-text { font-size: 12px; color: var(--text-muted); }
+  kbd {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: 3px; padding: 1px 5px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--text-main);
+  }
+  .reject-flash { animation: rejectflash 0.25s ease-in-out; }
+  @keyframes rejectflash {
+    0%,100% { box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+    50%    { box-shadow: 0 0 0 3px var(--red), 0 8px 24px rgba(0,0,0,0.25); }
+  }
+  .complete-card {
+    display: none; background: var(--bg-card); border: 1px solid var(--green);
+    border-radius: 8px; padding: 24px; margin-top: 20px; text-align: center;
+  }
+  .complete-card.show { display: block; }
+  .complete-card h2 { color: var(--green); margin-bottom: 8px; font-size: 20px; }
+  .complete-metrics { display: flex; justify-content: center; gap: 32px; margin: 18px 0; font-family: var(--font-mono); }
+  .metric-block div:first-child { font-size: 24px; font-weight: bold; color: var(--text-bright); }
+  .metric-block div:last-child { font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
+  .legend-bar {
+    display: flex; flex-wrap: wrap; gap: 14px;
+    margin-top: 14px; padding: 8px 14px;
+    background: var(--bg-sidebar); border: 1px solid var(--border-subtle);
+    border-radius: 6px; font-family: var(--font-mono); font-size: 11px;
+    color: var(--text-muted); align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .toast {
+    position: fixed; bottom: 22px; right: 22px;
+    background: var(--bg-panel); color: var(--text-bright);
+    border: 1px solid var(--green);
+    padding: 10px 16px; border-radius: 6px;
+    font-size: 13px; font-family: var(--font-mono);
+    opacity: 0; transform: translateY(10px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>KCF Paper Trainer</span>
+    <span class="tag">GHOST-TRACE · STRICT · NOTES</span>
+  </div>
+  <div class="header-actions">
+    <select id="theme-selector" class="theme-select">
+      <option value="dark">🎨 VS Code Dark+</option>
+      <option value="light">☀️ Light</option>
+    </select>
+    <button id="btn-save-progress" class="primary">💾 Save Progress</button>
+    <button id="btn-export-progress">⬇ Export JSON</button>
+    <button id="btn-import-progress" onclick="document.getElementById('import-file').click()">⬆ Import JSON</button>
+    <input type="file" id="import-file" accept=".json" style="display:none">
+    <button id="btn-reset-progress">🗑 Reset</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside>
+    <div class="sidebar-header">
+      <span>KCF — Henriques et&nbsp;al. (2015)</span>
+      <span id="para-count">0</span>
+    </div>
+    <div class="para-list" id="para-list"></div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="toggles">
+        <label class="toggle-item"><input type="checkbox" id="opt-dim-trace"> Faint Ghost</label>
+        <span style="color:var(--text-muted); font-family:var(--font-mono); font-size:11px;">STRICT: invalid keys rejected</span>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-box">CHAR: <span class="val" id="stat-char">0/0</span></div>
+        <div class="stat-box">WPM: <span class="val" id="stat-wpm">0</span></div>
+        <div class="stat-box">ACC: <span class="val" id="stat-acc">100%</span></div>
+        <div class="stat-box">REPS: <span class="val" id="stat-reps">0</span></div>
+      </div>
+    </div>
+
+    <div class="arena">
+      <div class="breadcrumb">
+        <span id="current-path">Paragraph 1</span>
+        <span id="mastery-status">Status: Unstarted</span>
+      </div>
+
+      <div class="rendered-box">
+        <h3>📖 Rendered reference (LaTeX typeset)</h3>
+        <div id="rendered-content"></div>
+      </div>
+
+      <div class="active-stage" id="active-stage">
+        <div class="stage-label">
+          <span>Ghost-Trace Typing Area (type the raw source, LaTeX included)</span>
+          <span>Invalid keys are rejected</span>
+        </div>
+        <div class="trace-wrapper" id="trace-box" tabindex="0"></div>
+        <input type="text" id="hidden-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
+
+      <div class="action-row">
+        <div class="hint-text">
+          <kbd>Backspace</kbd> rewind &bull; <kbd>Esc</kbd> reset &bull; <kbd>Ctrl</kbd>+<kbd>S</kbd> save &bull; <kbd>Ctrl</kbd>+<kbd>→</kbd> next
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-restart">↻ Restart</button>
+          <button id="btn-next">Next Paragraph →</button>
+        </div>
+      </div>
+
+      <div class="notes-box">
+        <h3>
+          📝 My Notes for this paragraph
+          <span class="notes-status" id="notes-status">—</span>
+        </h3>
+        <textarea id="notes-textarea" placeholder="Write your thoughts, questions, intuitions about this paragraph here… auto-saved to this browser."></textarea>
+      </div>
+
+      <div class="legend-bar">
+        <span style="font-weight:600;color:var(--text-main);">Legend:</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--ghost-color)"></span>Ghost target</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--text-bright)"></span>Typed correct</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--math)"></span>LaTeX token</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--green)"></span>Cursor</span>
+        <span class="legend-item"><span class="legend-dot" style="background:var(--red)"></span>Rejected key (flash)</span>
+      </div>
+
+      <div class="complete-card" id="complete-card">
+        <h2>Paragraph Mastered!</h2>
+        <p style="color:var(--text-muted);font-size:13px;">Progress saved locally.</p>
+        <div class="complete-metrics">
+          <div class="metric-block"><div id="end-wpm">0</div><div>Net WPM</div></div>
+          <div class="metric-block"><div id="end-acc">100%</div><div>Accuracy</div></div>
+          <div class="metric-block"><div id="end-reps">1</div><div>Reps</div></div>
+        </div>
+        <div style="display:flex;justify-content:center;gap:10px;">
+          <button class="primary" id="btn-again">↻ Drill Again</button>
+          <button id="btn-next2">Next Paragraph →</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast">Saved</div>
+
+<script>
+/* ========================================================================== *
+ *  KCF PAPER — PARAGRAPH CORPUS (ALL 9 SECTIONS + APPENDIX)
+ *  Each paragraph = raw typing target with inline LaTeX ($...$) preserved.
+ * ========================================================================== */
+const PARAGRAPHS = [
+  { section: "Abstract", title: "Abstract",
+    text: "The core component of most modern trackers is a discriminative classifier, tasked with distinguishing between the target and the surrounding environment. We propose an analytic model for datasets of thousands of translated patches. By showing that the resulting data matrix is circulant, we diagonalize it with the Discrete Fourier Transform, reducing storage and computation by orders of magnitude. For kernel regression we derive the Kernelized Correlation Filter (KCF), which has the exact same complexity as its linear counterpart." },
+
+  { section: "1. Introduction", title: "1 Introduction — tracking-by-detection",
+    text: "Arguably one of the biggest breakthroughs in recent visual tracking research was the widespread adoption of discriminative learning methods. Given an initial image patch containing the target, the goal is to learn a classifier to discriminate between its appearance and that of the environment. This classifier is then evaluated exhaustively at many locations, in order to detect the target in subsequent frames, and each new detection updates the model." },
+  { section: "1. Introduction", title: "1 Introduction — motivation for circulant data",
+    text: "An extremely challenging factor is the virtually unlimited amount of negative samples obtainable from an image. We argue that undersampling negatives is the main factor inhibiting tracking performance. In this paper, we develop tools to analytically incorporate thousands of samples at different relative translations, without iterating over them explicitly, by using a specific model for translations in the Fourier domain." },
+
+  { section: "2. Related Work", title: "2.1 Tracking-by-detection",
+    text: "A comprehensive review is outside our scope, but the most popular approach is to use a discriminative appearance model. Canonical examples include trackers based on Support Vector Machines, Random Forest classifiers, or boosting variants. Hare et al. employed a Structured Output SVM with Gaussian kernels to predict the target location directly, while Kalal et al. proposed Track-Learn-Detect (TLD) with structural constraints for sample selection." },
+  { section: "2. Related Work", title: "2.2 Sample translations and correlation filtering",
+    text: "Correlation filters have proved competitive with far more complicated approaches, using only a fraction of the computational power, at hundreds of frames-per-second. They exploit the fact that the convolution of two patches is equivalent to an element-wise product in the Fourier domain: $\\mathcal{F}(a \\star b) = \\hat{a}^* \\odot \\hat{b}$. Thus, by formulating the objective in the Fourier domain, they can specify the desired output of a linear classifier for several translations at once." },
+  { section: "2. Related Work", title: "2.3 Subsequent work",
+    text: "Since the initial version of this work, a time-domain variant of the cyclic shift model has been used for video event retrieval. Generalizations of linear correlation filters to multiple channels have also been proposed, building on our initial work, allowing modern features like Histogram of Oriented Gradients (HOG). These works target off-line training and rely on slower solvers, whereas we focus on fast element-wise operations suitable for real-time tracking." },
+
+  { section: "3. Contributions", title: "3 Contributions",
+    text: "A preliminary version of this work demonstrated, for the first time, the connection between Ridge Regression with cyclically shifted samples and classical correlation filters. The present work (i) re-derives all results using a simpler diagonalization technique, (ii) extends to multiple channels, (iii) proposes a new linear Dual Correlation Filter (DCF) via the linear kernel, and (iv) extends the experiments from 12 to 50 videos. Both KCF and DCF comfortably run at hundreds of frames-per-second." },
+
+  { section: "4. Building Blocks", title: "4.1 Linear regression (Eq. 1–3)",
+    text: "We focus on Ridge Regression. The goal of training is to find $f(z) = w^T z$ that minimizes the squared error over samples $x_i$ and regression targets $y_i$: $$\\min_{w} \\sum_i (f(x_i) - y_i)^2 + \\lambda \\lVert w \\rVert^2.$$ The closed-form minimizer is $w = (X^T X + \\lambda I)^{-1} X^T y$. For complex data we use the Hermitian variant $w = (X^H X + \\lambda I)^{-1} X^H y$." },
+  { section: "4. Building Blocks", title: "4.2 Cyclic shifts (Eq. 4–5)",
+    text: "We model one-dimensional translations of the base sample $x \\in \\mathbb{R}^n$ by a cyclic shift operator $P$, a permutation matrix such that $P x = [x_n, x_1, x_2, \\dots, x_{n-1}]^T$. Chaining $u$ shifts yields $P^u x$. Due to the cyclic property, the full set of shifted signals is $\\{P^u x \\mid u = 0, \\dots, n-1\\}$. Wrap-around artifacts are mitigated by appropriate padding and a cosine window." },
+  { section: "4. Building Blocks", title: "4.3 Circulant matrices (Eq. 6–7)",
+    text: "Stacking the shifts as rows yields the circulant data matrix $X = C(x)$. The pattern is deterministic and fully specified by the first row $x$. All circulant matrices are made diagonal by the DFT, regardless of the generating vector: $$X = F \\, \\mathrm{diag}(\\hat{x}) \\, F^H,$$ where $F$ is the constant DFT matrix and $\\hat{x} = \\mathcal{F}(x)$. This eigendecomposition is at the root of commutativity and closed-form inversion." },
+  { section: "4. Building Blocks", title: "4.4 Putting it all together (Eq. 8–12)",
+    text: "Substituting the eigendecomposition into the Ridge solution and using $F^H F = I$ gives $X^H X = F \\, \\mathrm{diag}(\\hat{x}^* \\odot \\hat{x}) \\, F^H$, where the bracketed vector is the auto-correlation of $x$. Applying diagonalization recursively collapses everything to element-wise operations: $$\\hat{w} = \\frac{\\hat{x}^* \\odot \\hat{y}}{\\hat{x}^* \\odot \\hat{x} + \\lambda}.$$ Cost drops from $\\mathcal{O}(n^3)$ to $\\mathcal{O}(n \\log n)$." },
+  { section: "4. Building Blocks", title: "4.5 Relationship to correlation filters",
+    text: "The solution we derived is formally identical to a regularized correlation filter (MOSSE), but the derivations differ in two crucial ways: MOSSE filters are formulated directly in the Fourier domain and add $\\lambda$ ad-hoc to avoid division-by-zero. Our derivation adds considerable insight by starting from Ridge Regression with cyclic shifts and arriving at the same solution analytically, enabling us to kernelize correlation filters." },
+
+  { section: "5. Non-linear Regression", title: "5.1 Kernel trick (Eq. 13–15)",
+    text: "One way to allow non-linear $f(z)$ is the kernel trick. Express $w$ as a linear combination of samples: $$w = \\sum_i \\alpha_i \\, \\varphi(x_i),$$ and write the algorithm in terms of dot-products $\\varphi^T(x) \\varphi(x') = \\kappa(x, x')$. The regression becomes $f(z) = \\sum_{i=1}^{n} \\alpha_i \\kappa(z, x_i)$, whose complexity ordinarily grows with the number of samples $n$." },
+  { section: "5. Non-linear Regression", title: "5.2 Fast kernel regression (Eq. 16–19)",
+    text: "The kernelized Ridge solution is $\\alpha = (K + \\lambda I)^{-1} y$. If the kernel satisfies $\\kappa(x, x') = \\kappa(M x, M x')$ for any permutation matrix $M$, then $K$ is circulant and we obtain $$\\hat{\\alpha} = \\frac{\\hat{y}}{\\hat{k}^{xx} + \\lambda},$$ where $k^{xx}$ is the kernel auto-correlation — an $n \\times 1$ vector that grows linearly, not quadratically, with the number of samples." },
+  { section: "5. Non-linear Regression", title: "5.3 Fast detection (Eq. 20–22)",
+    text: "To detect the object at several locations we model candidates as cyclic shifts of a base patch $z$. The asymmetric kernel matrix is also circulant, $K^z = C(k^{xz})$, with $k^{xz}$ the kernel correlation of $x$ and $z$. The full detection response is $$\\hat{f}(z) = \\hat{k}^{xz} \\odot \\hat{\\alpha},$$ computed with a single FFT per frame and element-wise operations." },
+
+  { section: "6. Fast Kernel Correlation", title: "6.1 Dot-product and polynomial kernels (Eq. 23–26)",
+    text: "For a dot-product kernel $\\kappa(x, x') = g(x^T x')$, we can write the kernel correlation in vector form and diagonalize it: $$k^{xx'} = g\\!\\left( \\mathcal{F}^{-1}(\\hat{x}^* \\odot \\hat{x}') \\right).$$ For a polynomial kernel $\\kappa(x, x') = (x^T x' + a)^b$ this gives $k^{xx'} = \\left( \\mathcal{F}^{-1}(\\hat{x}^* \\odot \\hat{x}') + a \\right)^{b}$, computable in $\\mathcal{O}(n \\log n)$ time." },
+  { section: "6. Fast Kernel Correlation", title: "6.2 RBF and Gaussian kernels (Eq. 27–30)",
+    text: "RBF kernels have the form $\\kappa(x, x') = h(\\lVert x - x' \\rVert^2)$. The permutation $P^{i-1}$ does not affect the norm of $x$ by Parseval's Theorem, so after expansion this reduces to a dot-product kernel. For the Gaussian kernel: $$k^{xx'} = \\exp\\!\\left( -\\tfrac{1}{\\sigma^2} \\left( \\lVert x \\rVert^2 + \\lVert x' \\rVert^2 - 2 \\mathcal{F}^{-1}(\\hat{x}^* \\odot \\hat{x}') \\right) \\right).$$" },
+  { section: "6. Fast Kernel Correlation", title: "6.3 Other kernels",
+    text: "The approach of Sections 6.1 and 6.2 depends on the kernel value being unchanged by unitary transformations such as the DFT. This does not hold in general for other kernels, e.g. the intersection kernel. For such kernels we can still use the fast training and detection results of Sections 5.2 and 5.3, but the kernel correlation itself must be evaluated by a more expensive sliding window method." },
+
+  { section: "7. Multiple Channels", title: "7.1 Multi-channel general case (Eq. 31)",
+    text: "To handle $C$ channels (e.g. 31 HOG orientation bins), concatenate as $x = [x_1, \\dots, x_C]$. All kernels we studied depend on dot-products or norms; by linearity of the DFT we simply sum over channels in the Fourier domain. For the Gaussian kernel: $$k^{xx'} = \\exp\\!\\left( -\\tfrac{1}{\\sigma^2}\\left( \\lVert x \\rVert^2 + \\lVert x' \\rVert^2 - 2 \\mathcal{F}^{-1}\\!\\Big( \\sum_{c=1}^{C} \\hat{x}_c^* \\odot \\hat{x}'_c \\Big) \\right) \\right).$$" },
+  { section: "7. Multiple Channels", title: "7.2 Linear kernel — Dual Correlation Filter (Eq. 32)",
+    text: "For the linear kernel $\\kappa(x, x') = x^T x'$, the multi-channel extension simply yields $$k^{xx'} = \\mathcal{F}^{-1}\\!\\left( \\sum_{c=1}^{C} \\hat{x}_c^* \\odot \\hat{x}'_c \\right).$$ We name this the Dual Correlation Filter (DCF). Though linear, it is trained in the dual space $\\alpha$, allowing multi-channel training with only element-wise operations — a much cheaper alternative to existing multi-channel filters that require matrix inversions." },
+
+  { section: "8. Experiments", title: "8.1 Tracking pipeline",
+    text: "We implemented in Matlab two simple trackers: KCF with a Gaussian kernel and DCF with a linear kernel, each tested on raw pixels and on Felzenszwalb's HOG with cell size 4. The pipeline has no heuristics for failure detection or motion modeling. For each new frame, detect over the patch at the previous position, update the target to the maximum response, then re-train, linearly interpolating the model with factor $\\eta$ for temporal memory." },
+  { section: "8. Experiments", title: "8.2 Evaluation protocol",
+    text: "We evaluate on the 50-video benchmark of Wu et al. The chosen criterion is the precision curve: the percentage of frames whose predicted center lies within a distance threshold of ground truth, plotted for all thresholds. Precision curves are unambiguous and require no parameters. The representative score is taken at a threshold of 20 pixels, consistent with previous works." },
+  { section: "8. Experiments", title: "8.3 Full-dataset results",
+    text: "KCF on HOG reaches 73.2% mean precision at 172 FPS, DCF on HOG 72.8% at 292 FPS — both outperforming Struck (65.6%, 20 FPS) and TLD (60.8%, 28 FPS). Even KCF on raw pixels reaches 56.0% at 154 FPS, showing that the implicit features of the Gaussian kernel already give a distinct advantage over the linear DCF on raw pixels. The crucial factor is efficient incorporation of thousands of negative samples with negligible overhead." },
+
+  { section: "9. Conclusions", title: "9 Conclusions and Future Work",
+    text: "We demonstrated that natural image translations can be modeled analytically: under mild conditions, the resulting data and kernel matrices become circulant. Their diagonalization by the DFT provides a blueprint for fast algorithms. Applied to linear and kernel Ridge Regression, this yields state-of-the-art trackers running at hundreds of FPS, implementable in a few lines of code. Future directions include relaxing the periodic boundary assumption and extending to other objective functions and robust loss functions." },
+
+  { section: "Appendix", title: "A.1 Implementation details",
+    text: "Input patches are weighted by a cosine window that smoothly removes boundary discontinuities. The tracked region has $2.5 \\times$ the size of the target to provide context and additional negatives. The regression target $y$ is a Gaussian with spatial bandwidth $s$: a value of 1 at the centered target and smoothly decaying to 0 otherwise. Parameters: $\\sigma = 0.2$ (pixels) or $0.5$ (HOG), adaptation rate $\\eta = 0.075$ or $0.02$, $s = \\sqrt{mn}/10$, regularization $\\lambda = 10^{-4}$." },
+
+  { section: "Algorithm 1", title: "Algorithm 1 — Matlab pseudocode",
+    text: "function alphaf = train(x, y, sigma, lambda)\n  k = kernel_correlation(x, x, sigma);\n  alphaf = fft2(y) ./ (fft2(k) + lambda);\nend\n\nfunction responses = detect(alphaf, x, z, sigma)\n  k = kernel_correlation(z, x, sigma);\n  responses = real(ifft2(alphaf .* fft2(k)));\nend\n\nfunction k = kernel_correlation(x1, x2, sigma)\n  c = ifft2(sum(conj(fft2(x1)) .* fft2(x2), 3));\n  d = x1(:)'*x1(:) + x2(:)'*x2(:) - 2*c;\n  k = exp(-1/sigma^2 * abs(d) / numel(d));\nend" }
+];
+
+/* ========================================================================== *
+ *  Storage — unified object:
+ *  { paragraphs: { "<idx>": { reps, bestWpm, bestAcc, lastAt, notes } }, ... }
+ * ========================================================================== */
+const STORAGE_KEY = "kcf_trainer_v2";
+const THEME_KEY   = "kcf_trainer_theme_v1";
+
+function loadStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    if (!raw.paragraphs) raw.paragraphs = {};
+    return raw;
+  } catch { return { paragraphs: {} }; }
+}
+function persistStore() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+}
+let store = loadStore();
+
+let currentParaIdx = 0;
+let target = "";
+let typed  = "";
+let startTime = null;
+let totalKeystrokes = 0;
+let errorKeystrokes = 0;
+let notesSaveTimer = null;
+
+/* ========================================================================== *
+ *  Theme
+ * ========================================================================== */
+const themeSel = document.getElementById("theme-selector");
+const savedTheme = localStorage.getItem(THEME_KEY) || "dark";
+document.documentElement.setAttribute("data-theme", savedTheme);
+themeSel.value = savedTheme;
+themeSel.addEventListener("change", (e) => {
+  document.documentElement.setAttribute("data-theme", e.target.value);
+  localStorage.setItem(THEME_KEY, e.target.value);
+  focusInput();
+});
+
+/* ========================================================================== *
+ *  DOM shortcuts
+ * ========================================================================== */
+const paraListEl     = document.getElementById("para-list");
+const paraCountEl    = document.getElementById("para-count");
+const renderedBoxEl  = document.getElementById("rendered-content");
+const traceBoxEl     = document.getElementById("trace-box");
+const hiddenInputEl  = document.getElementById("hidden-input");
+const activeStageEl  = document.getElementById("active-stage");
+const completeCardEl = document.getElementById("complete-card");
+const notesTextarea  = document.getElementById("notes-textarea");
+const notesStatusEl  = document.getElementById("notes-status");
+const toastEl        = document.getElementById("toast");
+
+/* ========================================================================== *
+ *  Sidebar
+ * ========================================================================== */
+function renderParaList() {
+  paraListEl.innerHTML = "";
+  let lastSection = "";
+  PARAGRAPHS.forEach((p, idx) => {
+    if (p.section !== lastSection) {
+      const s = document.createElement("div");
+      s.className = "section-head";
+      s.textContent = p.section;
+      paraListEl.appendChild(s);
+      lastSection = p.section;
+    }
+    const div = document.createElement("div");
+    div.className = "para-item" + (idx === currentParaIdx ? " active" : "");
+    const stat = store.paragraphs[String(idx)];
+    const doneBadge = (stat && stat.bestWpm > 0)
+      ? `<span class="badge done">★ ${stat.bestWpm}wpm</span>` : "";
+    const noteBadge = (stat && stat.notes && stat.notes.trim().length > 0)
+      ? `<span class="badge note" title="Has notes">📝</span>` : "";
+    div.innerHTML = `<span class="para-title">${idx + 1}. ${escapeHtml(p.title)}</span><span>${doneBadge}${noteBadge}</span>`;
+    div.onclick = () => loadParagraph(idx);
+    paraListEl.appendChild(div);
+  });
+  paraCountEl.textContent = `${PARAGRAPHS.length} paras`;
+}
+
+/* ========================================================================== *
+ *  Load paragraph
+ * ========================================================================== */
+function loadParagraph(idx) {
+  // persist whatever notes we had open
+  flushNotes();
+
+  currentParaIdx = idx;
+  const p = PARAGRAPHS[idx];
+  target = p.text;
+  typed  = "";
+  hiddenInputEl.value = "";
+  startTime = null;
+  totalKeystrokes = 0;
+  errorKeystrokes = 0;
+
+  completeCardEl.classList.remove("show");
+  activeStageEl.style.display = "block";
+
+  document.getElementById("current-path").textContent = `${idx + 1}. ${p.section} — ${p.title}`;
+  const stat = store.paragraphs[String(idx)];
+  document.getElementById("stat-reps").textContent = stat ? (stat.reps || 0) : 0;
+  document.getElementById("mastery-status").textContent = (stat && stat.bestWpm > 0)
+    ? `★ Best: ${stat.bestWpm} WPM at ${stat.bestAcc}% acc (${stat.reps}x)`
+    : "Status: Unstarted";
+
+  // Rendered reference via KaTeX
+  renderedBoxEl.innerHTML = escapeHtml(p.text).replace(/\n/g, "<br>");
+  if (window.renderMathInElement) {
+    renderMathInElement(renderedBoxEl, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$",  right: "$",  display: false }
+      ],
+      throwOnError: false
+    });
+  }
+
+  // Notes
+  notesTextarea.value = (stat && stat.notes) ? stat.notes : "";
+  updateNotesStatus();
+
+  renderParaList();
+  renderTrace();
+  focusInput();
+}
+
+/* ========================================================================== *
+ *  Trace
+ * ========================================================================== */
+function isMathIndex(str, i) {
+  let n = 0;
+  for (let k = 0; k < i; k++) if (str[k] === "$") n++;
+  return n % 2 === 1;
+}
+function renderTrace() {
+  const dim = document.getElementById("opt-dim-trace").checked;
+  const maxLen = target.length;
+  let html = "";
+  for (let i = 0; i < maxLen; i++) {
+    const t = target[i];
+    const inMath = isMathIndex(target, i);
+    const cursor = (i === typed.length) ? " cursor" : "";
+    if (i < typed.length) {
+      html += `<span class="ch correct${inMath ? " math" : ""}">${escapeChar(t)}</span>`;
+    } else {
+      const base = inMath ? "ch math-ghost" : ("ch ghost" + (dim ? " dim" : ""));
+      html += `<span class="${base}${cursor}">${escapeChar(t)}</span>`;
+    }
+  }
+  if (typed.length >= maxLen && maxLen > 0) {
+    html += `<span class="ch end-cursor"></span>`;
+  }
+  traceBoxEl.innerHTML = html;
+  document.getElementById("stat-char").textContent = `${typed.length}/${target.length}`;
+  updateLiveMetrics();
+}
+
+function updateLiveMetrics() {
+  if (!startTime || totalKeystrokes === 0) {
+    document.getElementById("stat-wpm").textContent = "0";
+    document.getElementById("stat-acc").textContent = "100%";
+    return;
+  }
+  const mins = (Date.now() - startTime) / 60000;
+  const correct = Math.max(0, totalKeystrokes - errorKeystrokes);
+  const wpm = mins > 0.01 ? Math.round((correct / 5) / mins) : 0;
+  const acc = Math.round((correct / totalKeystrokes) * 100);
+  document.getElementById("stat-wpm").textContent = wpm;
+  document.getElementById("stat-acc").textContent = `${acc}%`;
+}
+
+/* ========================================================================== *
+ *  STRICT key handling
+ * ========================================================================== */
+function rejectFlash() {
+  activeStageEl.classList.remove("reject-flash");
+  void activeStageEl.offsetWidth;
+  activeStageEl.classList.add("reject-flash");
+  errorKeystrokes++;
+  totalKeystrokes++;
+  updateLiveMetrics();
+}
+
+document.addEventListener("keydown", (e) => {
+  const ae = document.activeElement;
+  // If focus is in the notes textarea, select, or any other input, let it type normally
+  if (ae && (ae.id === "notes-textarea" || ae.tagName === "SELECT" || ae.tagName === "TEXTAREA" ||
+             (ae.tagName === "INPUT" && ae.id !== "hidden-input"))) {
+    // but still handle Ctrl+S save globally
+    if (e.ctrlKey && (e.key === "s" || e.key === "S")) {
+      e.preventDefault();
+      manualSave();
+    }
+    return;
+  }
+
+  if (e.ctrlKey && (e.key === "s" || e.key === "S")) {
+    e.preventDefault();
+    manualSave();
+    return;
+  }
+  if (e.ctrlKey && e.key === "ArrowRight") {
+    e.preventDefault();
+    nextParagraph();
+    return;
+  }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    loadParagraph(currentParaIdx);
+    return;
+  }
+  if (e.key === "Backspace") {
+    e.preventDefault();
+    if (typed.length > 0) {
+      typed = typed.slice(0, -1);
+      hiddenInputEl.value = typed;
+      renderTrace();
+    }
+    return;
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    if (typed.length < target.length && target[typed.length] === "\n") {
+      commitChar("\n");
+    } else {
+      rejectFlash();
+    }
+    return;
+  }
+  if (e.key.length !== 1) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+
+  if (typed.length >= target.length) return;
+  const expected = target[typed.length];
+  if (e.key === expected) commitChar(e.key);
+  else rejectFlash();
+});
+
+function commitChar(ch) {
+  if (!startTime) startTime = Date.now();
+  totalKeystrokes++;
+  typed += ch;
+  hiddenInputEl.value = typed;
+  renderTrace();
+  if (typed.length === target.length) finishParagraph();
+}
+
+/* ========================================================================== *
+ *  Finish
+ * ========================================================================== */
+function finishParagraph() {
+  activeStageEl.style.display = "none";
+  completeCardEl.classList.add("show");
+  const mins = Math.max(0.05, (Date.now() - (startTime || Date.now())) / 60000);
+  const correct = Math.max(0, totalKeystrokes - errorKeystrokes);
+  const wpm = Math.round((correct / 5) / mins);
+  const acc = totalKeystrokes > 0 ? Math.round((correct / totalKeystrokes) * 100) : 100;
+
+  const key = String(currentParaIdx);
+  const prev = store.paragraphs[key] || { reps: 0, bestWpm: 0, bestAcc: 0, notes: "" };
+  prev.reps = (prev.reps || 0) + 1;
+  prev.bestWpm = Math.max(prev.bestWpm || 0, wpm);
+  prev.bestAcc = Math.max(prev.bestAcc || 0, acc);
+  prev.lastAt = new Date().toISOString();
+  store.paragraphs[key] = prev;
+  persistStore();
+
+  document.getElementById("end-wpm").textContent  = wpm;
+  document.getElementById("end-acc").textContent  = `${acc}%`;
+  document.getElementById("end-reps").textContent = prev.reps;
+  document.getElementById("stat-reps").textContent = prev.reps;
+  renderParaList();
+}
+
+/* ========================================================================== *
+ *  Notes — autosave (debounced) + explicit save button
+ * ========================================================================== */
+notesTextarea.addEventListener("input", () => {
+  updateNotesStatus("Typing…");
+  clearTimeout(notesSaveTimer);
+  notesSaveTimer = setTimeout(() => {
+    saveNotes();
+    updateNotesStatus("Autosaved");
+  }, 700);
+});
+
+function saveNotes() {
+  const key = String(currentParaIdx);
+  const entry = store.paragraphs[key] || { reps: 0, bestWpm: 0, bestAcc: 0 };
+  entry.notes = notesTextarea.value;
+  entry.notesUpdatedAt = new Date().toISOString();
+  store.paragraphs[key] = entry;
+  persistStore();
+  renderParaList();
+}
+function flushNotes() {
+  clearTimeout(notesSaveTimer);
+  if (notesTextarea.value) saveNotes();
+}
+function updateNotesStatus(msg) {
+  if (msg) { notesStatusEl.textContent = msg; return; }
+  const key = String(currentParaIdx);
+  const entry = store.paragraphs[key];
+  if (entry && entry.notesUpdatedAt) {
+    notesStatusEl.textContent = `last saved ${new Date(entry.notesUpdatedAt).toLocaleString()}`;
+  } else {
+    notesStatusEl.textContent = "—";
+  }
+}
+
+/* ========================================================================== *
+ *  Explicit save / export / import / reset
+ * ========================================================================== */
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  setTimeout(() => toastEl.classList.remove("show"), 1600);
+}
+function manualSave() {
+  flushNotes();
+  persistStore();
+  updateNotesStatus();
+  toast("💾 Progress + notes saved");
+}
+document.getElementById("btn-save-progress").onclick = manualSave;
+
+document.getElementById("btn-export-progress").onclick = () => {
+  flushNotes();
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    source: "kcf-trainer-v2",
+    paragraphs: store.paragraphs
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `kcf_progress_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("⬇ Exported JSON");
+};
+
+document.getElementById("import-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const incoming = data.paragraphs || data;
+    for (const k of Object.keys(incoming)) {
+      const prev = store.paragraphs[k] || {};
+      store.paragraphs[k] = { ...prev, ...incoming[k] };
+    }
+    persistStore();
+    renderParaList();
+    loadParagraph(currentParaIdx);
+    toast("⬆ Progress imported");
+  } catch (err) {
+    alert("Invalid JSON: " + err.message);
+  }
+});
+
+document.getElementById("btn-reset-progress").onclick = () => {
+  if (!confirm("Clear all paragraph progress AND notes?")) return;
+  store = { paragraphs: {} };
+  persistStore();
+  renderParaList();
+  loadParagraph(currentParaIdx);
+  toast("🗑 Progress cleared");
+};
+
+window.addEventListener("beforeunload", flushNotes);
+
+/* ========================================================================== *
+ *  Navigation
+ * ========================================================================== */
+function nextParagraph() {
+  if (currentParaIdx + 1 < PARAGRAPHS.length) loadParagraph(currentParaIdx + 1);
+}
+document.getElementById("btn-restart").onclick = () => loadParagraph(currentParaIdx);
+document.getElementById("btn-next").onclick    = nextParagraph;
+document.getElementById("btn-again").onclick   = () => loadParagraph(currentParaIdx);
+document.getElementById("btn-next2").onclick   = nextParagraph;
+document.getElementById("opt-dim-trace").addEventListener("change", renderTrace);
+traceBoxEl.addEventListener("click", focusInput);
+function focusInput() { hiddenInputEl.focus(); }
+
+/* ========================================================================== *
+ *  Helpers
+ * ========================================================================== */
+function escapeHtml(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function escapeChar(ch) {
+  if (ch === " ")  return "&nbsp;";
+  if (ch === "\n") return "<br>";
+  if (ch === "<")  return "&lt;";
+  if (ch === ">")  return "&gt;";
+  if (ch === "&")  return "&amp;";
+  return ch;
+}
+
+/* ========================================================================== *
+ *  Boot
+ * ========================================================================== */
+renderParaList();
+loadParagraph(0);
+</script>
+</body>
+</html>
