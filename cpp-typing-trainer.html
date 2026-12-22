@@ -544,6 +544,9 @@
   .trace-wrapper .fn-line.active { background: rgba(127,127,127,0.12); border-radius: 3px; }
   .trace-wrapper.function-mode { max-height: 60vh; overflow-y: auto; }
 
+  .trace-wrapper.reject-flash { animation: reject-flash 0.25s; }
+  @keyframes reject-flash { 0% { border-color: #e5534b; box-shadow: 0 0 0 2px rgba(229,83,75,0.5); } 100% { box-shadow: none; } }
+
   .trace-wrapper:focus-within {
     border-color: var(--green);
   }
@@ -797,6 +800,9 @@
             <option value="line">Line by line</option>
             <option value="function">Function by function</option>
           </select>
+        </label>
+        <label class="toggle-item" title="Wrong letters are not typed; just press the right key">
+          <input type="checkbox" id="opt-stop-on-error" checked> Stop on Error
         </label>
         <label class="toggle-item">
           <input type="checkbox" id="opt-blind-mode"> Blind Mode (Hide Actual after 2s)
@@ -1421,14 +1427,29 @@ hiddenInputEl.addEventListener("input", () => {
   if (currentLineIdx >= targetLines.length) return;
   if (!startTime) startTime = Date.now();
 
-  const newVal = hiddenInputEl.value;
+  let newVal = hiddenInputEl.value;
   const target = targetLines[currentLineIdx];
+  const stopOnError = document.getElementById("opt-stop-on-error").checked;
 
   if (newVal.length > typedBuffer.length) {
-    totalKeystrokes++;
-    const idx = newVal.length - 1;
-    if (newVal[idx] !== target[idx]) {
-      errorKeystrokes++;
+    // Check every newly added character (usually one; several if text was pasted).
+    let accepted = typedBuffer;
+    for (let idx = typedBuffer.length; idx < newVal.length; idx++) {
+      totalKeystrokes++;
+      const isCorrect = newVal[idx] === target[idx];
+      if (!isCorrect) errorKeystrokes++;
+      if (stopOnError && !isCorrect) {
+        // Reject the wrong letter: the cursor stays put, so there is nothing to backspace.
+        traceBoxEl.classList.remove("reject-flash");
+        void traceBoxEl.offsetWidth; // restart the flash animation
+        traceBoxEl.classList.add("reject-flash");
+        break;
+      }
+      accepted += newVal[idx];
+    }
+    if (stopOnError) {
+      newVal = accepted;
+      hiddenInputEl.value = accepted;
     }
   }
 
