@@ -537,6 +537,13 @@
     white-space: pre;
   }
 
+  /* Function-by-function mode: whole function stacked, one row per line */
+  .trace-wrapper .fn-line { min-height: 1.5em; }
+  .trace-wrapper .fn-line.done { color: var(--green); opacity: 0.75; }
+  .trace-wrapper .fn-line.todo { opacity: 0.45; }
+  .trace-wrapper .fn-line.active { background: rgba(127,127,127,0.12); border-radius: 3px; }
+  .trace-wrapper.function-mode { max-height: 60vh; overflow-y: auto; }
+
   .trace-wrapper:focus-within {
     border-color: var(--green);
   }
@@ -777,7 +784,19 @@
     <div class="toolbar">
       <div class="toggles">
         <label class="toggle-item">
-          <input type="checkbox" id="opt-ignore-comments" checked> Ignore Comments
+          Practise:
+          <select id="opt-content" class="theme-select" title="What to type">
+            <option value="code">Code only</option>
+            <option value="code-comments">Code + inline comments</option>
+            <option value="comments">Comments only</option>
+          </select>
+        </label>
+        <label class="toggle-item">
+          Unit:
+          <select id="opt-unit" class="theme-select" title="Line by line or whole function">
+            <option value="line">Line by line</option>
+            <option value="function">Function by function</option>
+          </select>
         </label>
         <label class="toggle-item">
           <input type="checkbox" id="opt-blind-mode"> Blind Mode (Hide Actual after 2s)
@@ -886,14 +905,15 @@ const DEFAULT_CODE = `void VisualOdometry::getMappointsInCurrentView_(
     vector<cv::Point2f> &candidate_2d_pts_in_image,
     cv::Mat &corresponding_mappoints_descriptors)
 {
+    // Start from empty outputs for this frame.
     candidate_mappoints_in_map.clear();
     corresponding_mappoints_descriptors.release();
-    for (auto &iter_map_point : map_->map_points_)
+    for (auto &iter_map_point : map_->map_points_) // visit every map point
     {
         MapPoint::Ptr &p_world = iter_map_point.second;
         bool is_p_in_curr_frame = true;
         cv::Point3f p_cam = basics::preTranslatePoint3f(p_world->pos_, curr_->T_w_c_.inv());
-        if (p_cam.z < 0)
+        if (p_cam.z < 0) // behind the camera
             is_p_in_curr_frame = false;
         cv::Point2f pixel = geometry::cam2pixel(p_cam, curr_->camera_->K_);
         const bool is_inside_image = pixel.x > 0 && pixel.y > 0 && pixel.x < curr_->rgb_img_.cols && pixel.y < curr_->rgb_img_.rows;
@@ -950,7 +970,9 @@ function saveProgress() {
 function getProgressKey() {
   const file = repoFiles[currentFileIndex];
   const func = parsedFunctions[currentFuncIndex];
-  return `${file.path}::${func ? func.name : "full_file"}`;
+  const contentMode = document.getElementById("opt-content").value;
+  const suffix = contentMode === "code" ? "" : ` [${contentMode}]`;
+  return `${file.path}::${func ? func.name : "full_file"}${suffix}`;
 }
 
 const fileListEl = document.getElementById("file-list");
@@ -1188,22 +1210,12 @@ function loadDrill() {
   const fn = parsedFunctions[currentFuncIndex];
   if (!fn) return;
 
-  const ignoreComments = document.getElementById("opt-ignore-comments").checked;
-  const rawLines = fn.code.split(/\r?\n/);
-
-  targetLines = rawLines
-    .map(l => {
-      let processed = l.trim();
-      if (ignoreComments) {
-        processed = processed.replace(/\/\/.*$/, "").trim();
-      }
-      return processed;
-    })
-    .filter(l => {
-      if (l.length === 0) return false;
-      if (ignoreComments && (l.startsWith("//") || l.startsWith("/*") || l.startsWith("*"))) return false;
-      return true;
-    });
+  const contentMode = document.getElementById("opt-content").value;
+  targetLines = buildTargetLines(fn.code, contentMode);
+  if (targetLines.length === 0) {
+    // Nothing to type (e.g. "Comments only" on a function without comments).
+    targetLines = [contentMode === "comments" ? "// (this function has no comments)" : "// (empty block)"];
+  }
 
   currentLineIdx = 0;
   typedBuffer = "";
@@ -1224,6 +1236,62 @@ function loadDrill() {
 
   renderStage();
   focusInput();
+}
+
+// Returns the index where a // comment starts on this line, ignoring // inside "strings" or 'chars'; -1 if none.
+function findLineCommentStart(line) {
+  let quote = null;
+  for (let i = 0; i < line.length - 1; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === "\\") { i++; continue; }
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "/" && line[i + 1] === "/") {
+      return i;
+    }
+  }
+  return -1;
+}
+
+// Builds the list of lines to type for the chosen content mode.
+//   code          : code with every comment removed
+//   code-comments : code lines together with their trailing // comments and full comment lines
+//   comments      : only the comment text (full-line comments and inline // comments), for practising comments
+function buildTargetLines(code, contentMode) {
+  const result = [];
+  let inBlockComment = false;
+  for (const rawLine of code.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (line.length === 0) continue;
+
+    // Lines inside or starting a /* ... */ block comment count as comment lines.
+    const isBlockCommentLine = inBlockComment || line.startsWith("/*");
+    if (line.startsWith("/*") && !line.includes("*/")) inBlockComment = true;
+    if (inBlockComment && line.includes("*/")) inBlockComment = false;
+    if (isBlockCommentLine) {
+      if (contentMode !== "code") result.push(line);
+      continue;
+    }
+
+    const commentStart = findLineCommentStart(line);
+    const codePart = (commentStart >= 0 ? line.slice(0, commentStart) : line).trim();
+    const commentPart = commentStart >= 0 ? line.slice(commentStart).trim() : "";
+
+    if (contentMode === "code") {
+      if (codePart) result.push(codePart);
+    } else if (contentMode === "comments") {
+      if (commentPart) result.push(commentPart);
+    } else {
+      result.push(line);
+    }
+  }
+  return result;
+}
+
+function isFunctionMode() {
+  return document.getElementById("opt-unit").value === "function";
 }
 
 function renderStage() {
@@ -1247,7 +1315,18 @@ function renderStage() {
     : `<div class="context-line">// End of block</div>`;
 
   const target = targetLines[currentLineIdx];
-  actualLineEl.innerHTML = highlightCpp(target);
+  const functionMode = isFunctionMode();
+  contextAboveEl.style.display = functionMode ? "none" : "";
+  contextBelowEl.style.display = functionMode ? "none" : "";
+  traceBoxEl.classList.toggle("function-mode", functionMode);
+  // In function mode the trace already shows the whole function, so the reference box is hidden
+  // (use Faint Trace to practise the remaining lines from memory).
+  actualLineEl.style.display = functionMode ? "none" : "";
+  actualLineEl.previousElementSibling.style.display = functionMode ? "none" : "";
+  // Line mode shows the current line as reference; function mode shows the whole function.
+  actualLineEl.innerHTML = functionMode
+    ? targetLines.map((l, i) => (i === currentLineIdx ? `<b>${highlightCpp(l)}</b>` : highlightCpp(l))).join("\n")
+    : highlightCpp(target);
   actualLineEl.classList.remove("blind-hidden");
 
   clearTimeout(blindTimer);
@@ -1293,6 +1372,19 @@ function renderGhostTrace() {
 
   if (typedBuffer.length >= maxLen && maxLen > 0) {
     html += `<span class="ch end-cursor"></span>`;
+  }
+
+  if (isFunctionMode()) {
+    // Stack the whole function: finished lines, the live line, then the lines still to type.
+    const rows = targetLines.map((l, i) => {
+      if (i < currentLineIdx) return `<div class="fn-line done">${escapeHtml(l)}</div>`;
+      if (i > currentLineIdx) return `<div class="fn-line todo">${dimTrace ? "" : escapeHtml(l)}</div>`;
+      return `<div class="fn-line active" id="fn-active-line">${html}</div>`;
+    });
+    traceBoxEl.innerHTML = rows.join("");
+    const activeRow = document.getElementById("fn-active-line");
+    if (activeRow) activeRow.scrollIntoView({ block: "nearest" });
+    return;
   }
 
   traceBoxEl.innerHTML = html;
@@ -1459,7 +1551,24 @@ document.getElementById("repo-picker").addEventListener("change", async (e) => {
 });
 
 document.getElementById("file-search").addEventListener("input", (e) => renderFileList(e.target.value));
-document.getElementById("opt-ignore-comments").addEventListener("change", loadDrill);
+document.getElementById("opt-content").addEventListener("change", loadDrill);
+document.getElementById("opt-unit").addEventListener("change", () => { renderStage(); focusInput(); });
+
+// Remember the chosen practice options between visits.
+const OPTIONS_KEY = "cpp_muscle_memory_options_v1";
+try {
+  const savedOptions = JSON.parse(localStorage.getItem(OPTIONS_KEY) || "{}");
+  if (savedOptions.content) document.getElementById("opt-content").value = savedOptions.content;
+  if (savedOptions.unit) document.getElementById("opt-unit").value = savedOptions.unit;
+} catch (err) { /* ignore unreadable saved options */ }
+["opt-content", "opt-unit"].forEach(id => document.getElementById(id).addEventListener("change", () => {
+  try {
+    localStorage.setItem(OPTIONS_KEY, JSON.stringify({
+      content: document.getElementById("opt-content").value,
+      unit: document.getElementById("opt-unit").value
+    }));
+  } catch (err) { /* storage unavailable */ }
+}));
 document.getElementById("opt-blind-mode").addEventListener("change", renderStage);
 document.getElementById("opt-dim-trace").addEventListener("change", renderGhostTrace);
 
