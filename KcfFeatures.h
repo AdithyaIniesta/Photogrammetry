@@ -8,15 +8,17 @@
 #include <vector>
 
 // Enters the root namespace for the vision/tracking library.
-namespace cr {
+namespace cr
+{
 
 // Enters the visual tracker namespace where CorrelationCore and CvTracker live.
-namespace vtracker {
+namespace vtracker
+{
 
 // Declares the multi-channel HOG + Luma feature extractor class used by KcfCore.
 class KcfFeatures
 {
-// Exposes constants and methods callable by KcfCore.
+    // Exposes constants and methods callable by KcfCore.
 public:
     // Defines the 4x4 pixel cell side length; shrinks a 256x256 window down to a 64x64 FFT grid.
     static constexpr int kCellSizePixels = 4;
@@ -35,9 +37,9 @@ public:
                    float objectHeightInWindowPixels);
 
     // Extracts 11 normalized feature channels from a row-major float luma window into channel-major planes.
-    void extract(const std::vector<float>& lumaWindow,
+    void extract(const std::vector<float> &lumaWindow,
                  // Output buffer resized to [kChannelCount][cellGridWidth * cellGridHeight].
-                 std::vector<std::vector<float>>& channelFeaturePlanes) const;
+                 std::vector<std::vector<float>> &channelFeaturePlanes) const;
 
     // Returns the downsampled horizontal cell count (e.g., 64 for a 256-pixel-wide search window).
     int cellGridWidth() const { return m_cellGridWidth; }
@@ -46,9 +48,9 @@ public:
     int cellGridHeight() const { return m_cellGridHeight; }
 
     // Returns a read-only reference to the precomputed 2D cosine window for peak attenuation compensation.
-    const std::vector<float>& spatialCosineWindow() const { return m_spatialCosineWindow; }
+    const std::vector<float> &spatialCosineWindow() const { return m_spatialCosineWindow; }
 
-// Restricts internal dimensions and lookup buffers from external mutation.
+    // Restricts internal dimensions and lookup buffers from external mutation.
 private:
     // Stores the full input search window width in pixels (power of two, e.g., 256).
     int m_windowWidth{0};
